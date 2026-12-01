@@ -41,21 +41,33 @@ On held-out images, predictions capture some coarse depth structure but often mi
 
 ### Qualitative Validation Examples
 
-The figures below use **held-out validation images** and the model checkpoint selected by validation MAE. Each compares the RGB input, ground-truth depth, and predicted depth on the same color scale.
+The figures below use **held-out validation images** and the model checkpoint selected by validation MAE. Each compares the RGB input, ground-truth depth, and predicted depth on the same color scale. Image numbers refer to the original NYU Depth V2 dataset indices.
 
-**Example 1 — Partial recovery of coarse scene structure**
+**Dataset image 4 — Partial recovery of coarse scene structure**
 
-![RGB image, ground-truth depth, and predicted depth: validation example 1](results/image_0.png)
+![RGB input, ground-truth depth, and predicted depth for dataset image 4](results/image_4.png)
 
-**Example 2 — Partial recovery of coarse scene structure**
+**Dataset image 10 — Partial recovery of coarse scene structure**
 
-![RGB image, ground-truth depth, and predicted depth: validation example 6](results/image_6.png)
+![RGB input, ground-truth depth, and predicted depth for dataset image 10](results/image_10.png)
 
-**Failure case — Missed scene geometry and depth discontinuities**
+**Dataset image 9 — Failure case: missed scene geometry and depth discontinuities**
 
-![RGB image, ground-truth depth, and predicted depth: validation failure example 5](results/image_5.png)
+![RGB input, ground-truth depth, and predicted depth for dataset image 9](results/image_9.png)
 
 These examples are qualitative illustrations, not a substitute for the validation-set MAE reported above.
+
+### 3D Point-Cloud Reconstruction
+
+The following point clouds reconstruct **the same scenes as validation images 4 and 10**, using **ground-truth NYU Depth V2 depth maps and camera intrinsics**. These point clouds are not generated from the model's predicted depths.
+
+**Dataset image 4 — 3D reconstruction**
+
+![Colored 3D point-cloud reconstruction of dataset image 4 using ground-truth depth](results/reconstruction_idx_4.png)
+
+**Dataset image 10 — 3D reconstruction**
+
+![Colored 3D point-cloud reconstruction of dataset image 10 using ground-truth depth](results/reconstruction_idx_10.png)
 
 ## Code
 
