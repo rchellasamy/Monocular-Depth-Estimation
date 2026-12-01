@@ -31,7 +31,7 @@ The primary metric is **pixelwise MAE in meters** on the held-out, scene-disjoin
 
 | Experiment | Training MAE | Validation MAE |
 | --- | ---: | ---: |
-| Full dataset, best validation checkpoint (epoch 33) | — | **0.944 m** |
+| Full dataset, best validation checkpoint (epoch 33) | 0.729 m | **0.944 m** |
 | Full dataset, epoch 50 | 0.474 m | 0.967 m |
 | 10-image overfitting test | 0.109 m | 1.235 m |
 
@@ -39,10 +39,23 @@ The 10-image test was intentionally trained and evaluated on the same ten traini
 
 On held-out images, predictions capture some coarse depth structure but often miss object boundaries and depth discontinuities. Continued training reduced training error without sustained improvement in validation MAE, indicating a growing generalization gap.
 
-<!-- After uploading qualitative figures to a results/ folder, add them here.
-Suggested: results/validation_1.png, results/validation_2.png,
-results/reconstruction.png (label reconstruction as using ground-truth depth).
-Use RGB | Ground Truth | Prediction panels for validation results. -->
+### Qualitative Validation Examples
+
+The figures below use **held-out validation images** and the model checkpoint selected by validation MAE. Each compares the RGB input, ground-truth depth, and predicted depth on the same color scale.
+
+**Example 1 — Partial recovery of coarse scene structure**
+
+![RGB image, ground-truth depth, and predicted depth: validation example 1](results/image_0.png)
+
+**Example 2 — Partial recovery of coarse scene structure**
+
+![RGB image, ground-truth depth, and predicted depth: validation example 6](results/image_6.png)
+
+**Failure case — Missed scene geometry and depth discontinuities**
+
+![RGB image, ground-truth depth, and predicted depth: validation failure example 5](results/image_5.png)
+
+These examples are qualitative illustrations, not a substitute for the validation-set MAE reported above.
 
 ## Code
 
