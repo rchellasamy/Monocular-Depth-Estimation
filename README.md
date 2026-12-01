@@ -59,15 +59,11 @@ These examples are qualitative illustrations, not a substitute for the validatio
 
 ### 3D Point-Cloud Reconstruction
 
-The following point clouds reconstruct **the same scenes as validation images 4 and 10**, using **ground-truth NYU Depth V2 depth maps and camera intrinsics**. These point clouds are not generated from the model's predicted depths.
+The example below shows the **original RGB image and its corresponding 3D point cloud** for **NYU Depth V2 dataset image 0**. The point cloud is reconstructed with the **ground-truth depth map and camera intrinsics**, not the network's predicted depth.
 
-**Dataset image 4 — 3D reconstruction**
-
-![Colored 3D point-cloud reconstruction of dataset image 4 using ground-truth depth](results/reconstruction_idx_4.png)
-
-**Dataset image 10 — 3D reconstruction**
-
-![Colored 3D point-cloud reconstruction of dataset image 10 using ground-truth depth](results/reconstruction_idx_10.png)
+| Original RGB image | 3D point-cloud reconstruction |
+| --- | --- |
+| ![Original RGB input for NYU Depth V2 dataset image 0](results/image_0_rgb.png) | ![3D reconstruction of dataset image 0 using ground-truth depth](results/reconstruction_idx_0.png) |
 
 ## Code
 
