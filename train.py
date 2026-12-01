@@ -1,0 +1,231 @@
+import os
+import torch
+import h5py
+import random
+import math
+import matplotlib.pyplot as plt
+from torch.utils.data import DataLoader
+from torch.utils.data import Subset
+from dataset import NYUDataset
+from depth_model import DepthModel
+
+def plot(image, actual, predicted):
+  fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+
+  axes[0].imshow(actual, cmap="viridis", vmin=0, vmax=10)
+  axes[1].imshow(predicted, cmap="viridis", vmin=0, vmax=10)
+
+  axes[0].set_title("Actual Depth")
+  axes[1].set_title("Predicted Depth")
+
+  plt.show()
+  print("Actual range:", actual.min().item(), actual.max().item())
+  print("Predicted range:", predicted.min().item(), predicted.max().item())
+
+  print(actual[-40:, :].min().item())
+  print(actual[-40:, :].max().item())
+  plt.imshow(image.permute(1, 2, 0))
+  plt.show()
+
+  print("Actual bottom std:", actual[-40:, :].std().item())
+  print("Predicted bottom std:", predicted[-40:, :].std().item())
+
+def spatial_gradient_calc(depth):
+  return (depth[:,:,:,1:] - depth[:,:,:,:-1], depth[:,:,1:,:] - depth[:,:,:-1,:])
+
+def evaluate(model, loader, device):
+  model.eval()
+  total_error = 0
+  total_pixels = 0
+  with torch.no_grad():
+    for image,depth in iter(loader):
+      image = image.to(device)
+      depth = depth.to(device)
+      predicted_depth = model(image)
+
+      valid = (depth.isfinite()) & (depth > 0) #boolean array
+      depth = depth[valid]
+      predicted_depth = predicted_depth[valid]
+      """
+      accumulate the absolute error across all valid pixels and divide by the total number of valid pixels
+      for batches with < 8 images to not be disproportionally represented
+      """
+      total_error += (predicted_depth-depth).abs().sum().item()
+      total_pixels += valid.sum().item()
+
+  return total_error/total_pixels
+
+def val_vis(model, train_loader, val_loader, device):
+  print("############# Validation Visualization ############")
+
+  model.eval()
+
+  print("Training MAE:", evaluate(model, train_loader, device))
+  print("Validation MAE:", evaluate(model, val_loader, device))
+
+  image, depth = next(iter(val_loader))
+
+  with torch.no_grad():
+      predicted_depth = model(image.to(device))
+
+  for i in range(image.shape[0]):
+    actual = depth[i,0]
+    predicted = predicted_depth[i,0].cpu()
+    plot(image[i],actual,predicted)
+
+
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+print(device)
+
+scene_names = []
+path = "/content/drive/MyDrive/NYU_Depth_V2/nyu_depth_v2_labeled.mat"
+with h5py.File(path, "r") as f:
+  scenes = f["scenes"][0]
+  for i in range(len(scenes)):
+    scene_names.append("".join(chr(c) for c in f[scenes[i]][:].flatten()))
+
+unique_scenes = sorted(set(scene_names))
+rng = random.Random(42)
+rng.shuffle(unique_scenes)
+
+train_scenes = unique_scenes[0:math.floor(len(unique_scenes)*0.8)]
+val_scenes = unique_scenes[math.floor(len(unique_scenes)*0.8):]
+
+train_indicies = []
+val_indicies = []
+for i, name in enumerate(scene_names):
+  if name in train_scenes:
+    train_indicies.append(i)
+  else:
+    val_indicies.append(i)
+
+
+dataset = NYUDataset()
+
+train_dataset = Subset(dataset, train_indicies)
+val_dataset = Subset(dataset, val_indicies)
+
+train_loader = DataLoader(train_dataset,batch_size=8,shuffle=True)
+val_loader = DataLoader(val_dataset,batch_size=8,shuffle=False)
+one_loader = DataLoader(Subset(train_dataset, [0]), batch_size=1, shuffle=False)
+small_loader = DataLoader(Subset(train_dataset, range(10)), batch_size=10, shuffle=False)
+
+model = DepthModel()
+model = model.to(device)
+
+optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+
+#paths 
+checkpoint_path = "/content/drive/MyDrive/Depth_Reconstruction/checkpoint_v5.pth"
+best_path = "/content/drive/MyDrive/Depth_Reconstruction/best_v5.pth"
+
+start_epoch = 0
+val_lowest = float("inf")
+
+if os.path.exists(checkpoint_path):
+  checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
+
+  model.load_state_dict(checkpoint["model"])
+  optimizer.load_state_dict(checkpoint["optimizer"])
+  start_epoch = checkpoint["epoch"]
+
+  optimizer.param_groups[0]["lr"] = 0.0001
+
+if os.path.exists(best_path):
+  best = torch.load(best_path, map_location=device,weights_only=True)
+
+  val_lowest = best["val_lowest"]
+
+epochs_per_run = 0
+for i in range(start_epoch + 1, start_epoch + epochs_per_run + 1):
+  print("Epoch: %s" % (i))
+  model.train()
+  total_loss = 0
+  for image,depth in iter(train_loader):
+    image = image.to(device)
+    depth = depth.to(device)
+
+    predicted_depth = model(image)
+
+    gx_actual, gy_actual = spatial_gradient_calc(depth)
+    gx_pred, gy_pred = spatial_gradient_calc(predicted_depth)
+
+    valid = (depth.isfinite()) & (depth > 0)
+    gx_valid = valid[:,:,:,1:] & valid[:,:,:,:-1]
+    gy_valid = valid[:,:,1:,:] & valid[:,:,:-1,:]
+
+    depth = depth[valid]
+    predicted_depth = predicted_depth[valid]
+
+    """
+    loss function
+    """
+
+    wi_list = 1+(depth/5)
+    mae_loss = (wi_list*(predicted_depth-depth)).abs().mean()/(wi_list.mean())
+    gx_loss = (gx_pred[gx_valid]-gx_actual[gx_valid]).abs().mean()
+    gy_loss = (gy_pred[gy_valid]-gy_actual[gy_valid]).abs().mean()
+    spatial_loss = 1.0*(gx_loss+gy_loss)
+    loss = mae_loss + spatial_loss
+    total_loss += loss.item()
+
+    """
+    zero gradients
+    backpropogates
+    update weights
+    """
+
+    optimizer.zero_grad()
+    loss.backward()
+    optimizer.step()
+
+  print("Training Loss: ", total_loss/len(train_loader))
+  print("MAE Loss:", mae_loss.item())
+  print("Spatial Loss:", spatial_loss.item())
+
+  
+  val_loss = evaluate(model, val_loader, device)
+  print("Valuation Loss: %s" % (val_loss))
+
+  if val_loss < val_lowest:
+    val_lowest = val_loss
+    torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(), "epoch": i, "val_lowest": val_loss}, best_path)
+  
+
+  torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(), "epoch": i}, checkpoint_path)
+  
+
+# Best Model Evaluation
+
+print("############# Best Model Evaluation ############")
+
+best = torch.load(best_path,map_location=device,weights_only=True)
+
+print("Best Epoch: %s" % (best["epoch"]))
+print("Best Validation: %s" % (best["val_lowest"]))
+
+best_model = DepthModel().to(device)
+best_model.load_state_dict(best["model"])
+
+val_vis(best_model, train_loader, val_loader, device)
+
+"""
+depth_all = []
+for image,depth in iter(train_loader):
+  valid = (depth.isfinite()) & (depth > 0)
+  depth = depth[valid]
+  depth_all.append(depth)
+
+depth_all = torch.cat(depth_all)
+depth_val = depth_all.median()
+
+val_loss = 0
+for image,depth in iter(val_loader):
+  valid = (depth.isfinite()) & (depth > 0)
+  depth = depth[valid]
+  loss = (depth_val-depth).abs().mean()
+  val_loss += loss.item()
+
+print("Val Median Loss: ", val_loss/len(val_loader))
+
+"""
