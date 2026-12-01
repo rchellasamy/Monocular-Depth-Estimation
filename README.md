@@ -15,8 +15,8 @@ The training objective combines depth-weighted mean absolute error (MAE) with ho
 $$
 \mathcal{L} =
 \frac{\sum_{p \in V} w_p |\hat{d}_p-d_p|}{\sum_{p \in V} w_p}
-+\operatorname{MAE}(\nabla_x\hat{d},\nabla_x d)
-+\operatorname{MAE}(\nabla_y\hat{d},\nabla_y d)
++\mathrm{MAE}(\nabla_x\hat{d},\nabla_x d)
++\mathrm{MAE}(\nabla_y\hat{d},\nabla_y d)
 $$
 
 $$
