@@ -148,26 +148,9 @@ class DepthModel(nn.Module):
 
     x = self.depth_head(x)
     x = F.softplus(x)
-    """
-    softplus similar to relu bun instead of negative values = 0
-    softplus is smooth and always produced positive values
-    this is neccessary because if we use relu here to get rid
-    of negative depth values during backpropogation the gradient 
-    for those values will also be 0 giving no update
-
-    
-    scale_factor = 2 -> doubles height and width
-    bilinear interpolation -> does bilinear interpolation to fill gaps
-    align_corners -> true: [0,3.33,6.67,10] vs false: [0,2.5,7.5,10]
-    x = F.interpolate(x, scale_factor=2, model="bilinear", align_corners=False)
-    """
 
     return x
 
-"""
-model(x) = DepthModel.__call__(model,x) = DepthModel.forward(model,x)
-self.conv1(x) = model.conv1(x) = model.conv1.__call__(x) = model.conv1.forward(x) does convolution
-"""
 if __name__ == "__main__":
   model = DepthModel()
   x = torch.randn(1,3,240,320)
