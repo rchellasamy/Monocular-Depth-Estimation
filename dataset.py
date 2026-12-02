@@ -62,5 +62,3 @@ if __name__ == "__main__":
   print(image.shape)
   print(depth.shape)
 
-#iter(loader) creates an iterator which is an object that keeps track of where you are in a sequence
-#next requests the next batch, first call gets the first batch
