@@ -35,10 +35,6 @@ def plot(image, actual, predicted):
   print("Predicted bottom std:", predicted[-40:, :].std().item())
 
 def spatial_gradient_calc(depth):
-  """
-  1: every column except for the first
-  :-1 every column except for the last
-  """
 
   return (depth[:,:,:,1:] - depth[:,:,:,:-1], depth[:,:,1:,:] - depth[:,:,:-1,:])
 
@@ -52,16 +48,9 @@ def evaluate(model, loader, device):
       depth = depth.to(device)
       predicted_depth = model(image)
 
-      valid = (depth.isfinite()) & (depth > 0) #boolean array
+      valid = (depth.isfinite()) & (depth > 0)
       depth = depth[valid]
       predicted_depth = predicted_depth[valid]
-      """
-      accumulate the absolute error across all valid pixels and divide by the total number of valid pixels
-      for batches with < 8 images to not be disproportionally represented
-      old:
-      loss = (predicted_depth-depth).abs().mean()
-      total_loss += loss.item()
-      """
       total_error += (predicted_depth-depth).abs().sum().item()
       total_pixels += valid.sum().item()
 
@@ -196,9 +185,6 @@ for i in range(start_epoch + 1, start_epoch + epochs_per_run + 1):
     depth = depth[valid]
     predicted_depth = predicted_depth[valid]
 
-    """
-    loss function
-    """
 
     wi_list = 1+(depth/5)
     mae_loss = (wi_list*(predicted_depth-depth)).abs().mean()/(wi_list.mean())
@@ -208,18 +194,10 @@ for i in range(start_epoch + 1, start_epoch + epochs_per_run + 1):
     loss = mae_loss + spatial_loss
     total_loss += loss.item()
 
-    """
-    unweighted loss function, for comparison
-    """
     total_error += (predicted_depth-depth).abs().sum().item()
     total_pixels += valid.sum().item()
     
 
-    """
-    zero gradients
-    backpropogates
-    update weights
-    """
 
     optimizer.zero_grad()
     loss.backward()

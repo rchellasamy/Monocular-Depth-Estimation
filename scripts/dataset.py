@@ -48,22 +48,12 @@ class NYUDataset(Dataset):
       image = image*random.uniform(0.8,1.2)
 
     if self.contrast and random.random() < 0.5:
-      """
-      Inew = mean + contrast_factor (I - mean)
-      """
       image = image.mean() + random.uniform(0.8,1.2)*(image - image.mean())
 
     image = torch.clamp(image, min=0, max=1)
     
     return (image,depth)
 
-"""
-change to float to match weights datatype
-divide by 255.0 to normalize
-
-add dim at 0 index (represents batch dim)
-done because PyTorch expects it
-"""
 
 if __name__ == "__main__":
   dataset = NYUDataset()
@@ -80,5 +70,3 @@ if __name__ == "__main__":
   print(image.shape)
   print(depth.shape)
 
-#iter(loader) creates an iterator which is an object that keeps track of where you are in a sequence
-#next requests the next batch, first call gets the first batch

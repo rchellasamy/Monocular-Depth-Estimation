@@ -8,7 +8,6 @@ from torch.utils.data import Dataset
 from torch.utils.data import DataLoader
 
 
-
 class PlacesDataset(Dataset):
 
   def __init__(self, directory):
@@ -21,8 +20,6 @@ class PlacesDataset(Dataset):
       transforms.CenterCrop((240,320)),
       transforms.ToTensor()
     ])
-
-
 
 
     with open(self.data_dir / "manifest.json", "r") as f:

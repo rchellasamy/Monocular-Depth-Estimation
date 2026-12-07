@@ -6,7 +6,6 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-
 class SparkModel(nn.Module):
 
   def __init__(self):
@@ -58,10 +57,6 @@ class SparkModel(nn.Module):
 
     self.rgb_head = nn.Conv2d(32,3,kernel_size=1,stride=1,padding=0)
 
-    """
-    shape (1,512,1,1), nn.Parameter -> registers as a trainable parameter of model
-    torch.randn -> initilizes random values from normal distribution, 0.02 makes them small
-    """
     self.tokens = nn.ParameterList([
       nn.Parameter(torch.randn(1,64,1,1)*0.02),
       nn.Parameter(torch.randn(1,128,1,1)*0.02),
@@ -69,42 +64,24 @@ class SparkModel(nn.Module):
       nn.Parameter(torch.randn(1,512,1,1)*0.02),
     ])
 
-  """
-  Create a mask for self-supervised learning, 16x16 patches
-  means 300 patches in total for 240x320 image, 240/16 = 15
-  320/16 = 20 so returns (B,1,15,20)
-  """
   def mask(self, batch_size,device):
     
     # select 120 top scores for each image and return their indicies
     scores = torch.rand(batch_size,300,device=device) #300 patches
-    top = scores.topk(120, dim=1).indices #topk returns values, indicies
+    top = scores.topk(120, dim=1).indices
 
     #Write True into Top indicies
     arr_mask = torch.zeros(batch_size,300,dtype=torch.bool,device=device)
-    arr_mask.scatter_(1, top, True) #set values to what you want
+    arr_mask.scatter_(1, top, True)
 
-    #view changes the shape to anything you want
+
     return arr_mask.view(batch_size,1,15,20)
 
-  """
-  Change the mask from ex. (B,1,15,20) -> (B,1,240,320)
-  then we can element wise multiply to mask entire patches
-  of the image and return image.
-  """
   def apply_mask(self, image, mask):
-    """
-    repeat_interleave -> just takes a value and repeats it
-    for the specified number of times before going to the 
-    next number and doing it again
-    """
     expanded_mask = self.expansion(image, mask)
 
     return image*expanded_mask
 
-  """
-  We need to make the masking usable for all sizes of the feature maps
-  """
   def expansion(self, features, mask):
     features_height, features_width = features.shape[-2:]
     mask_height, mask_width = mask.shape[-2:]
@@ -117,19 +94,11 @@ class SparkModel(nn.Module):
 
     return expanded_mask
 
-  """
-  For a given feature map, set visible positions to values from feature map,
-  set masked positions to values from mask token
-  """
   def densify(self, idx, features, mask):
     expanded_mask = self.expansion(features, mask)
 
     return torch.where(expanded_mask, features, self.tokens[idx])
 
-  """
-  Normalizes across each patch, used on image for loss function
-  i.e. pred_img - normalized image
-  """
   def normalize_patches(self, img):
     patches = F.unfold(img, kernel_size=16, stride=16)
     means = patches.mean(dim=1,keepdim=True)
@@ -138,10 +107,6 @@ class SparkModel(nn.Module):
     img = F.fold(patches,output_size=(240,320),kernel_size=16,stride=16)
     return img
 
-  """
-  predicted image - normalized ground truth image only at 
-  masked positions
-  """
   def reconstruction_loss(self, img, pred_img, mask):
     expanded_mask = self.expansion(img, mask)
     inv_mask = ~expanded_mask
@@ -155,10 +120,6 @@ class SparkModel(nn.Module):
     sqr_diff = sqr_diff[expanded]
     return sqr_diff.mean()
 
-  '''
-  Encoder(skip connections, residual connections) -> Decoder(batch norm, projection)
-  # processes one batch at a time ex. (8,3,240,320)
-  '''
   def forward(self,x):
 
     # ######################## ENCODER ######################## #
