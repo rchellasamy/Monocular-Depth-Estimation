@@ -9,6 +9,7 @@ from torch.utils.data import Subset
 from torch.optim.lr_scheduler import MultiStepLR
 from dataset import NYUDataset
 from depth_model import DepthModel
+from transfer_config import layer_pairs
 
 
 def plot(image, actual, predicted):
@@ -35,6 +36,10 @@ def plot(image, actual, predicted):
   print("Predicted bottom std:", predicted[-40:, :].std().item())
 
 def spatial_gradient_calc(depth):
+  """
+  1: every column except for the first
+  :-1 every column except for the last
+  """
 
   return (depth[:,:,:,1:] - depth[:,:,:,:-1], depth[:,:,1:,:] - depth[:,:,:-1,:])
 
@@ -48,9 +53,16 @@ def evaluate(model, loader, device):
       depth = depth.to(device)
       predicted_depth = model(image)
 
-      valid = (depth.isfinite()) & (depth > 0)
+      valid = (depth.isfinite()) & (depth > 0) #boolean array
       depth = depth[valid]
       predicted_depth = predicted_depth[valid]
+      """
+      accumulate the absolute error across all valid pixels and divide by the total number of valid pixels
+      for batches with < 8 images to not be disproportionally represented
+      old:
+      loss = (predicted_depth-depth).abs().mean()
+      total_loss += loss.item()
+      """
       total_error += (predicted_depth-depth).abs().sum().item()
       total_pixels += valid.sum().item()
 
@@ -117,26 +129,30 @@ small_loader = DataLoader(Subset(train_dataset, range(10)), batch_size=10, shuff
 model = DepthModel()
 model = model.to(device)
 
-encoder_params = []
-decoder_params = []
+pretrained_layers = set(layer_pairs.keys())
+
+pretrained_params = []
+new_params = []
 
 for name, param in model.named_parameters():
-  if name.startswith("dec") or name.startswith("depth_head"):
-    decoder_params.append(param)
-  else:
-    encoder_params.append(param)
+    layer_name = name.rsplit(".", 1)[0]
+
+    if layer_name in pretrained_layers:
+        pretrained_params.append(param)
+    else:
+        new_params.append(param)
 
 
 optimizer = torch.optim.Adam([
-  {"params": encoder_params, "lr": 0.0001},
-  {"params": decoder_params, "lr": 0.001}
+  {"params": pretrained_params, "lr": 0.0001},
+  {"params": new_params, "lr": 0.001}
 ])
 
 scheduler = MultiStepLR(optimizer, milestones=[35],gamma=0.1)
-#paths 
-init_path = "/content/drive/MyDrive/Depth_Reconstruction/depth_spark_init_v1.pth"
-checkpoint_path = "/content/drive/MyDrive/Depth_Reconstruction/depth_spark_v1.pth"
-best_path = "/content/drive/MyDrive/Depth_Reconstruction/depth_spark_best_v1.pth"
+#paths
+init_path = "/content/drive/MyDrive/Depth_Reconstruction/hrnet_spark_init_v1.pth"
+checkpoint_path = "/content/drive/MyDrive/Depth_Reconstruction/hrnet_spark_v1.pth"
+best_path = "/content/drive/MyDrive/Depth_Reconstruction/hrnet_spark_best_v1.pth"
 
 start_epoch = 0
 epochs_no_improvement = 0
@@ -185,6 +201,9 @@ for i in range(start_epoch + 1, start_epoch + epochs_per_run + 1):
     depth = depth[valid]
     predicted_depth = predicted_depth[valid]
 
+    """
+    loss function
+    """
 
     wi_list = 1+(depth/5)
     mae_loss = (wi_list*(predicted_depth-depth)).abs().mean()/(wi_list.mean())
@@ -194,10 +213,18 @@ for i in range(start_epoch + 1, start_epoch + epochs_per_run + 1):
     loss = mae_loss + spatial_loss
     total_loss += loss.item()
 
+    """
+    unweighted loss function, for comparison
+    """
     total_error += (predicted_depth-depth).abs().sum().item()
     total_pixels += valid.sum().item()
-    
 
+
+    """
+    zero gradients
+    backpropogates
+    update weights
+    """
 
     optimizer.zero_grad()
     loss.backward()
@@ -222,7 +249,7 @@ for i in range(start_epoch + 1, start_epoch + epochs_per_run + 1):
 
   scheduler.step()
   torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(), "epoch": i, "epochs_no_improvement" : epochs_no_improvement, "val_ref": val_ref}, checkpoint_path)
-  
+
   if epochs_no_improvement >= 12:
     print("############# Early Stopping ############")
     break
@@ -240,4 +267,3 @@ best_model = DepthModel().to(device)
 best_model.load_state_dict(best["model"])
 
 val_vis(best_model, train_aug_loader, val_loader, device)
-

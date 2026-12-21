@@ -8,6 +8,7 @@ from torch.utils.data import Dataset
 from torch.utils.data import DataLoader
 
 
+
 class PlacesDataset(Dataset):
 
   def __init__(self, directory):
@@ -22,6 +23,8 @@ class PlacesDataset(Dataset):
     ])
 
 
+
+
     with open(self.data_dir / "manifest.json", "r") as f:
       manifest = json.load(f)
       for i in range(len(manifest["archives"])):
@@ -30,7 +33,7 @@ class PlacesDataset(Dataset):
 
         with zipfile.ZipFile(zip_path, "r") as zf:
           metadata = json.loads(zf.read("metadata.json"))
-        
+
         for path in metadata["images"]:
           self.images.append((zip_name, path["archive_path"]))
 
@@ -48,7 +51,7 @@ class PlacesDataset(Dataset):
     img = self.transform(img)
 
     return img
-    
+
 
 # ######################## TESTING ######################## #
 

@@ -8,6 +8,7 @@ from torch.utils.data import DataLoader
 from spark_model import SparkModel
 
 
+
 destination_directory = Path("/content/places365_indoor_30k")
 
 dataset = PlacesDataset(destination_directory)
@@ -28,7 +29,9 @@ model = model.to(device)
 optimizer = torch.optim.AdamW(model.parameters(),lr=1e-4,weight_decay=0.05)
 
 
-#paths 
+
+
+#paths
 checkpoint_path = "/content/drive/MyDrive/Depth_Reconstruction/spark_v1.pth"
 best_path = "/content/drive/MyDrive/Depth_Reconstruction/spark_best_v1.pth"
 
@@ -102,6 +105,9 @@ if device.type == "cuda":
     torch.cuda.synchronize()
 elapsed = time.perf_counter() - start
 print("Elapsed seconds:", elapsed)
+
+
+
 
 
 print(len(t_set))
