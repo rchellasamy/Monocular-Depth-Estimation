@@ -65,9 +65,61 @@ Both training scripts use a batch size of 8, reduce the learning rate by a facto
 
 ## Results
 
-### Current HRNet-inspired model — pending
+The primary metric is unweighted pixelwise **mean absolute error (MAE), in meters**, evaluated on 304 held-out NYU Depth V2 images from scenes excluded from training.
 
-Training and validation results for the new HRNet-inspired model have **not yet been added**. Updated depth prediction images and the corresponding validation MAE are pending. The numbers and images below are from earlier CNN experiments, not from this architecture.
+### HRNet-inspired experiments
+
+| Experiment | Best epoch | Validation MAE |
+| --- | ---: | ---: |
+| HRNet-inspired, SparK-initialized, Adam | 38 | 0.7373 m |
+| HRNet-inspired, SparK-initialized, AdamW (weight decay 0.01) | 47 | **0.7262 m** |
+
+The AdamW run improved validation MAE by approximately **0.0111 m (1.5%)** over the initial HRNet run. The best HRNet result is approximately **9.2% lower in MAE** than the previous SparK-initialized CNN result (0.7998 m). These experiments were not run with identical random seeds, and the earlier CNN also differs in architecture and training settings, so the comparisons do not isolate the effect of any one change.
+
+Additional validation diagnostics for the **AdamW checkpoint**:
+
+| Ground-truth depth | Validation MAE |
+| --- | ---: |
+| 0–2 m | 0.6365 m |
+| 2–4 m | 0.5339 m |
+| 4–6 m | 1.0011 m |
+| 6–10 m | 3.0163 m |
+
+The predicted mean absolute spatial gradients were approximately **37% of the ground truth horizontally** and **47% vertically**. This is consistent with the smooth predictions shown below. Distant geometry remains difficult: pixels at 6–10 m have an average error of about 3.02 m. The network also exhibits a substantial training–validation performance gap, suggesting limited generalization to unseen scenes.
+
+### HRNet qualitative validation examples
+
+The following seven figures were generated from the **SparK-initialized HRNet model trained with Adam** (best checkpoint: epoch 38, 0.7373 m validation MAE). Each figure shows the RGB input, ground-truth depth, and predicted depth with the same fixed color range (0–10 m). The plot title *SparK Predicted Depth* refers to the SparK-initialized HRNet model, **not** the earlier CNN. Updated qualitative figures for the AdamW checkpoint have not yet been added.
+
+**01 — Conference room**
+
+![HRNet depth prediction for conference room](results/hrnet_adam_01_conference_room.webp)
+
+**02 — Office workroom**
+
+![HRNet depth prediction for office workroom](results/hrnet_adam_02_office_workroom.webp)
+
+**03 — Hallway**
+
+![HRNet depth prediction for hallway](results/hrnet_adam_03_hallway.webp)
+
+**04 — Laboratory shelves**
+
+![HRNet depth prediction for laboratory shelving](results/hrnet_adam_04_laboratory_shelves.webp)
+
+**05 — Printer room**
+
+![HRNet depth prediction for printer room](results/hrnet_adam_05_printer_room.webp)
+
+**06 — Office reception area**
+
+![HRNet depth prediction for office reception area](results/hrnet_adam_06_reception_area.webp)
+
+**07 — Green-screen room**
+
+![HRNet depth prediction for green screen room](results/hrnet_adam_07_green_screen_room.webp)
+
+These images illustrate the model's qualitative limitations; the validation-set MAE, not these selected examples, is the quantitative comparison.
 
 ### Previous CNN experiments
 
