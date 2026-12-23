@@ -11,10 +11,6 @@ from depth_model import DepthModel
 
 
 def spatial_gradient_calc(depth):
-  """
-  1: every column except for the first
-  :-1 every column except for the last
-  """
   return (depth[:,:,:,1:] - depth[:,:,:,:-1], depth[:,:,1:,:] - depth[:,:,:-1,:])
 
 def evaluate(model, loader, device):
@@ -27,7 +23,7 @@ def evaluate(model, loader, device):
       depth = depth.to(device)
       predicted_depth = model(image)
 
-      valid = (depth.isfinite()) & (depth > 0) #boolean array
+      valid = (depth.isfinite()) & (depth > 0)
       depth = depth[valid]
       predicted_depth = predicted_depth[valid]
       """
@@ -171,11 +167,6 @@ for i in range(start_epoch + 1, start_epoch + epochs_per_run + 1):
     total_error += (predicted_depth-depth).abs().sum().item()
     total_pixels += valid.sum().item()
 
-    """
-    zero gradients
-    backpropogates
-    update weights
-    """
 
     optimizer.zero_grad()
     loss.backward()

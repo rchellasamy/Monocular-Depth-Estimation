@@ -58,10 +58,6 @@ class SparkModel(nn.Module):
 
     self.rgb_head = nn.Conv2d(32,3,kernel_size=1,stride=1,padding=0)
 
-    """
-    shape (1,512,1,1), nn.Parameter -> registers as a trainable parameter of model
-    torch.randn -> initilizes random values from normal distribution, 0.02 makes them small
-    """
     self.tokens = nn.ParameterList([
       nn.Parameter(torch.randn(1,64,1,1)*0.02),
       nn.Parameter(torch.randn(1,128,1,1)*0.02),
@@ -77,14 +73,13 @@ class SparkModel(nn.Module):
   def mask(self, batch_size,device):
 
     # select 120 top scores for each image and return their indicies
-    scores = torch.rand(batch_size,300,device=device) #300 patches
-    top = scores.topk(120, dim=1).indices #topk returns values, indicies
+    scores = torch.rand(batch_size,300,device=device)
+    top = scores.topk(120, dim=1).indices
 
     #Write True into Top indicies
     arr_mask = torch.zeros(batch_size,300,dtype=torch.bool,device=device)
-    arr_mask.scatter_(1, top, True) #set values to what you want
+    arr_mask.scatter_(1, top, True)
 
-    #view changes the shape to anything you want
     return arr_mask.view(batch_size,1,15,20)
 
   """
@@ -93,11 +88,6 @@ class SparkModel(nn.Module):
   of the image and return image.
   """
   def apply_mask(self, image, mask):
-    """
-    repeat_interleave -> just takes a value and repeats it
-    for the specified number of times before going to the
-    next number and doing it again
-    """
     expanded_mask = self.expansion(image, mask)
 
     return image*expanded_mask
@@ -157,7 +147,6 @@ class SparkModel(nn.Module):
 
   '''
   Encoder(skip connections, residual connections) -> Decoder(batch norm, projection)
-  # processes one batch at a time ex. (8,3,240,320)
   '''
   def forward(self,x):
 
