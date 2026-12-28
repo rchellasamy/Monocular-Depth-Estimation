@@ -108,11 +108,30 @@ An oracle resolution diagnostic averaged **ground-truth** depth to 60 × 80 and 
 
 The evidence motivates future work on representation learning, spatial detail in decoding, and data/supervision quality rather than simply increasing gradient-loss weights.
 
-## Qualitative validation figures
+## Latest qualitative validation figures
 
-**Figure provenance matters:** the following seven repository images are from the **earlier SparK-initialized HRNet trained with Adam** (epoch 38, validation MAE **0.7373 m**). They are **not** the 0.6819 m cropping model or the newer 0.6984 m edge-weighted run. Each triptych shows RGB input, measured depth, and predicted depth on the same depth scale. The most recent edge-weighted plots were generated separately and should be labeled as such when added.
+The ten figures below are the **most recent visualizations**, from the **edge-weighted gradient-loss HRNet** (best epoch **49**, validation MAE **0.6984 m**). **They are not from the best 0.6819 m cropping checkpoint.** Each triptych shows the RGB input, ground-truth depth, and predicted depth using the same fixed **0–10 m** color scale. The title *SparK Predicted Depth* refers to the SparK-initialized HRNet rather than the earlier CNN.
 
-| Scene | Example |
+| Scene | RGB / ground truth / predicted depth |
+| --- | --- |
+| Meeting room | ![Edge-weighted HRNet meeting room depth prediction](results/hrnet_edge_01_meeting_room.webp) |
+| Classroom / aquarium | ![Edge-weighted HRNet classroom depth prediction](results/hrnet_edge_02_classroom.webp) |
+| Equipment room | ![Edge-weighted HRNet equipment room depth prediction](results/hrnet_edge_03_equipment_room.webp) |
+| Green-screen room | ![Edge-weighted HRNet green-screen room depth prediction](results/hrnet_edge_04_green_screen.webp) |
+| Office doorway | ![Edge-weighted HRNet office doorway depth prediction](results/hrnet_edge_05_office_doorway.webp) |
+| Printer room | ![Edge-weighted HRNet printer room depth prediction](results/hrnet_edge_06_printer_room.webp) |
+| Laboratory shelves | ![Edge-weighted HRNet laboratory shelves depth prediction](results/hrnet_edge_07_lab_shelves.webp) |
+| Hallway | ![Edge-weighted HRNet hallway depth prediction](results/hrnet_edge_08_hallway.webp) |
+| Office reception | ![Edge-weighted HRNet reception depth prediction](results/hrnet_edge_09_office_reception.webp) |
+| Conference room | ![Edge-weighted HRNet conference room depth prediction](results/hrnet_edge_10_conference_room.webp) |
+
+The figures illustrate persistent smoothing at chairs, door frames, furniture, and other depth discontinuities. They are qualitative illustrations, not a replacement for full-validation metrics.
+
+### Earlier HRNet qualitative figures (Adam baseline)
+
+These seven images are from the **earlier SparK-initialized HRNet trained with Adam** (epoch 38, validation MAE **0.7373 m**), and are retained for historical comparison. They are **not** from either the 0.6819 m cropping checkpoint or the later edge-weighted checkpoint.
+
+| Scene | Earlier Adam HRNet |
 | --- | --- |
 | Conference room | ![Earlier Adam HRNet conference room depth estimate](results/hrnet_adam_01_conference_room.webp) |
 | Office workroom | ![Earlier Adam HRNet office workroom depth estimate](results/hrnet_adam_02_office_workroom.webp) |
