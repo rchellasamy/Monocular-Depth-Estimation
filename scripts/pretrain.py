@@ -31,7 +31,7 @@ optimizer = torch.optim.AdamW(model.parameters(),lr=1e-4,weight_decay=0.05)
 
 
 
-#paths
+#paths 
 checkpoint_path = "/content/drive/MyDrive/Depth_Reconstruction/spark_v1.pth"
 best_path = "/content/drive/MyDrive/Depth_Reconstruction/spark_best_v1.pth"
 

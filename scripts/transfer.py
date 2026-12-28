@@ -34,3 +34,14 @@ for depth_name, spark_name in layer_pairs.items():
 dm_path = "/content/drive/MyDrive/Depth_Reconstruction/hrnet_spark_init_v1.pth"
 
 torch.save({"model": dm.state_dict()}, dm_path)
+  
+
+
+
+
+
+
+
+
+
+

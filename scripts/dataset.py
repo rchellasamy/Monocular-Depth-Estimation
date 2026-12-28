@@ -5,11 +5,14 @@ import random
 import torch.nn.functional as F
 from torch.utils.data import Dataset
 from torch.utils.data import DataLoader
+from torchvision.transforms import RandomResizedCrop, InterpolationMode
+import torchvision.transforms.functional as TF
 
 class NYUDataset(Dataset):
-  def __init__(self, augment=False, brightness=False, contrast=False):
+  def __init__(self, augment=False, brightness=False, contrast=False, crop=False):
     self.path = "/content/drive/MyDrive/NYU_Depth_V2/nyu_depth_v2_labeled.mat"
     self.augment = augment
+    self.crop = crop
     self.brightness = brightness
     self.contrast = contrast
 
@@ -40,6 +43,13 @@ class NYUDataset(Dataset):
     image = image.squeeze(0)
     depth = depth.squeeze(0)
 
+
+    if self.crop and random.random() < 0.5:
+      top, left, height, width = RandomResizedCrop.get_params(image, scale=(0.85,1), ratio=(4/3,4/3))
+      image = TF.resized_crop(image,top,left,height,width,size=[240,320],interpolation=InterpolationMode.BILINEAR)
+      depth = TF.resized_crop(depth,top,left,height,width,size=[240,320],interpolation=InterpolationMode.NEAREST)
+
+
     if self.augment and random.random() < 0.5:
       image = torch.flip(image, dims=[2])
       depth = torch.flip(depth, dims=[2])
@@ -54,7 +64,7 @@ class NYUDataset(Dataset):
       image = image.mean() + random.uniform(0.8,1.2)*(image - image.mean())
 
     image = torch.clamp(image, min=0, max=1)
-
+    
     return (image,depth)
 
 """

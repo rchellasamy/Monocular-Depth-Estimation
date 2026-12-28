@@ -105,7 +105,7 @@ model = model.to(device)
 
 optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
 scheduler = MultiStepLR(optimizer, milestones=[35],gamma=0.1)
-#paths
+#paths 
 checkpoint_path = "/content/drive/MyDrive/Depth_Reconstruction/depth_v1.pth"
 best_path = "/content/drive/MyDrive/Depth_Reconstruction/depth_best_v1.pth"
 
@@ -170,7 +170,7 @@ for i in range(start_epoch + 1, start_epoch + epochs_per_run + 1):
     """
     total_error += (predicted_depth-depth).abs().sum().item()
     total_pixels += valid.sum().item()
-
+    
     """
     zero gradients
     backpropogates
@@ -200,7 +200,7 @@ for i in range(start_epoch + 1, start_epoch + epochs_per_run + 1):
 
   scheduler.step()
   torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(), "epoch": i, "epochs_no_improvement" : epochs_no_improvement, "val_ref": val_ref}, checkpoint_path)
-
+  
   if epochs_no_improvement >= 12:
     print("############# Early Stopping ############")
     break

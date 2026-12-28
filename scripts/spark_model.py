@@ -75,7 +75,7 @@ class SparkModel(nn.Module):
   320/16 = 20 so returns (B,1,15,20)
   """
   def mask(self, batch_size,device):
-
+    
     # select 120 top scores for each image and return their indicies
     scores = torch.rand(batch_size,300,device=device) #300 patches
     top = scores.topk(120, dim=1).indices #topk returns values, indicies
@@ -95,7 +95,7 @@ class SparkModel(nn.Module):
   def apply_mask(self, image, mask):
     """
     repeat_interleave -> just takes a value and repeats it
-    for the specified number of times before going to the
+    for the specified number of times before going to the 
     next number and doing it again
     """
     expanded_mask = self.expansion(image, mask)
@@ -139,7 +139,7 @@ class SparkModel(nn.Module):
     return img
 
   """
-  predicted image - normalized ground truth image only at
+  predicted image - normalized ground truth image only at 
   masked positions
   """
   def reconstruction_loss(self, img, pred_img, mask):
@@ -147,9 +147,9 @@ class SparkModel(nn.Module):
     inv_mask = ~expanded_mask
     sqr_diff = (pred_img-self.normalize_patches(img))**2
 
-
+    
     # (B,1,240,320) -> (B,3,240,320) so that they match
-
+    
     expanded = inv_mask.expand_as(sqr_diff)
 
     sqr_diff = sqr_diff[expanded]
@@ -220,7 +220,7 @@ class SparkModel(nn.Module):
     x = self.apply_mask(x, mask)
 
     # ######################## DECODER ######################## #
-
+    
     # skip block 1
     x = self.densify(3, x, mask)
     x = F.interpolate(x, scale_factor=2, mode="bilinear", align_corners=False)

@@ -41,7 +41,7 @@ class ResBlock(nn.Module):
     return x
 
 """
-given a channel size, and given a target channel size,
+given a channel size, and given a target channel size, 
 match resolution size and channel size.
 """
 class FusionTransform(nn.Module):
@@ -80,7 +80,7 @@ class FusionTransform(nn.Module):
     return x
 
 """
-after source branches have been transformed into compatible shapes,
+after source branches have been transformed into compatible shapes, 
 adds them together.
 """
 class FusionModule(nn.Module):
@@ -93,9 +93,9 @@ class FusionModule(nn.Module):
       partial_list = nn.ModuleList()
       for j in range(len(channels)):
         partial_list.append(FusionTransform(j,i,channels))
-
+      
       self.fusions.append(partial_list)
-
+    
   def forward(self, branches):
     new_branches = []
     for i in range(len(branches)):
@@ -133,14 +133,14 @@ class DepthModel(nn.Module):
     self.b1_res3 = ResBlock(32,32)
 
     # #### BRANCH 2 #### #
-
+    
     self.b2_res1 = ResBlock(32,64,2)
     self.b2_res2 = ResBlock(64,64)
     self.b2_res3 = ResBlock(64,64)
     self.b2_res4 = ResBlock(64,64)
 
     # #### BRANCH 3 #### #
-
+ 
     self.b3_res1 = ResBlock(64,128,2)
     self.b3_res2 = ResBlock(128,128)
     self.b3_res3 = ResBlock(128,128)
@@ -151,7 +151,6 @@ class DepthModel(nn.Module):
     self.b4_res2 = ResBlock(256,256)
 
     #Decoder
-
 
     self.dec_up480to256 = nn.Conv2d(480,256,kernel_size=3,stride=1,padding=1)
 
@@ -206,11 +205,12 @@ class DepthModel(nn.Module):
     final = self.relu(final)
     final = self.dec_up256to64(final)
     final = self.relu(final)
+
     final = self.depth_head(final)
     final = F.interpolate(final,size=x.shape[-2:],mode="bilinear",align_corners=False)
 
     final = self.softplus(final)
-
+    
     return final
 
 
@@ -221,3 +221,4 @@ if __name__ == "__main__":
 
   y = model(x)
   print(y.shape)
+  

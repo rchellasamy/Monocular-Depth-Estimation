@@ -33,7 +33,7 @@ class PlacesDataset(Dataset):
 
         with zipfile.ZipFile(zip_path, "r") as zf:
           metadata = json.loads(zf.read("metadata.json"))
-
+        
         for path in metadata["images"]:
           self.images.append((zip_name, path["archive_path"]))
 
@@ -51,7 +51,7 @@ class PlacesDataset(Dataset):
     img = self.transform(img)
 
     return img
-
+    
 
 # ######################## TESTING ######################## #
 
