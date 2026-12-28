@@ -1,138 +1,128 @@
 # Monocular Depth Estimation and 3D Reconstruction
 
-An independent PyTorch computer vision project exploring metric depth prediction from a single RGB image, self-supervised CNN pretraining, and 3D point-cloud reconstruction from RGB-D data. The current depth model uses an HRNet-inspired architecture; the earlier CNN results are retained for comparison.
+An independent PyTorch computer vision project investigating **metric depth prediction from a single RGB image**, self-supervised convolutional pretraining, and RGB-D point-cloud reconstruction. The main model is a compact, custom **HRNet-inspired network** trained on NYU Depth V2. The project includes documented successes, unsuccessful ablations, and diagnostics of the model's remaining boundary-smoothing problem.
 
-## Overview
+## Project summary
 
-- **Depth model:** A custom **HRNet-inspired** network with four parallel resolution branches, residual blocks, repeated multiscale feature fusion, and a decoder that combines features from all four branches to predict depth. The earlier model used a U-Net-inspired encoder-decoder.
-- **Self-supervised pretraining:** A **SparK-inspired** masked-image reconstruction model trained on 30,000 indoor images from Places365. Its encoder uses residual convolutions and its hierarchical decoder uses additive feature fusion.
-- **Transfer learning:** Selected convolutional weights from the SparK-inspired encoder initialize matching layers in the current depth model. Batch normalization, fusion layers, and the decoder are initialized separately. No externally pretrained model checkpoints are used.
-- **3D reconstruction:** Projects image pixels into colored 3D points using depth and camera intrinsics. The reconstruction script uses **ground-truth depth** from the dataset, not predictions from the network.
-- **Dataset:** [NYU Depth V2](https://cs.nyu.edu/~fergus/datasets/nyu_depth_v2.html), with **1,145 training images** and **304 validation images** split by scene. Images are resized to 320 × 240 for training.
+- **Best held-out validation MAE:** **0.6819 m**, from the SparK-initialized HRNet trained with AdamW and randomized cropping.
+- **Dataset:** [NYU Depth V2](https://cs.nyu.edu/~fergus/datasets/nyu_depth_v2.html), using a scene-disjoint split of **1,145 training / 304 validation images**, resized to **240 × 320**.
+- **Pretraining:** A SparK-inspired masked-reconstruction CNN trained on 30,000 indoor Places365 images; transferred convolutional weights initialize parts of the depth network. **No third-party pretrained model weights** are used.
+- **3D reconstruction:** Uses supplied RGB-D images and camera intrinsics to generate colored point clouds. The example point clouds in this repository use **ground-truth depth**, not depth estimated by the network.
+- **Current limitation:** Predictions capture coarse room layout but substantially smooth out object boundaries and underestimate large depth discontinuities.
 
-## Current Depth Architecture
+## Architecture
 
-The current depth network is inspired by **HRNet** (*High-Resolution Network*), but is a smaller custom implementation rather than a reproduction of the original architecture.
+The depth model is inspired by [HRNet](https://arxiv.org/abs/1908.07919), but is a smaller original implementation, **not a faithful HRNet reproduction**. A two-convolution stride-2 stem first reduces image resolution to 1/4. The network maintains four progressively introduced feature branches:
 
-The network starts with two stride-2 convolutions, reducing the input resolution to one quarter of its original size. It progressively adds four parallel branches with the following channel sizes:
-
-| Branch | Resolution relative to input | Channels |
+| Branch | Approximate resolution | Channels |
 | --- | --- | ---: |
-| 1 | 1/4 | 32 |
-| 2 | 1/8 | 64 |
-| 3 | 1/16 | 128 |
-| 4 | 1/32 | 256 |
+| 1 | 1/4 input | 32 |
+| 2 | 1/8 input | 64 |
+| 3 | 1/16 input | 128 |
+| 4 | 1/32 input | 256 |
 
-Three fusion stages combine information across the available branches. For each target branch, features from the other branches are transformed to the appropriate resolution and channel count, summed, and passed through a ReLU. Residual blocks process each branch between fusion stages.
+Three cross-resolution fusion modules align source-branch channels and spatial sizes before summing features into each target branch. Residual blocks further process each branch. The decoder upsamples branches 2–4 to branch 1, concatenates all four (**480 channels**), and applies **480 → 256 → 64 → 1** convolutions. Its 60 × 80 depth output is bilinearly resized to 240 × 320, followed by Softplus for positive depth.
 
-The decoder upsamples the lower-resolution branches to the highest-resolution branch, concatenates all four feature maps (480 channels), and applies convolutions reducing the channels from 480 to 256, then 64, then 1. The depth map is upsampled to the input resolution, with a Softplus activation to produce nonnegative depth predictions.
+A separate high-resolution decoder ablation added a 120 × 160 stem skip connection and refinement convolution. That variant performed worse and is **not** the selected architecture.
 
-## Self-Supervised Pretraining
+## Self-supervised pretraining
 
-The pretraining approach is inspired by **SparK** (*Designing BERT for Convolutional Networks: Sparse and Hierarchical Masked Modeling*, Tian et al., ICLR 2023). A subset of 30,000 Places365 indoor images was split into 27,000 training images and 3,000 validation images.
+The pretraining experiment is inspired by [SparK](https://arxiv.org/abs/2301.03580) (*Designing BERT for Convolutional Networks: Sparse and Hierarchical Masked Modeling*). Of 30,000 selected Places365 indoor images, 27,000 were used for pretraining and 3,000 for validation. A 240 × 320 image contains 300 patches of 16 × 16 pixels, with 60% masked. The model reconstructs masked image content using a hierarchical decoder, with a loss over masked pixels.
 
-Each 240 × 320 image contains 300 patches of size 16 × 16. The encoder receives 40% of the patches while the remaining 60% are masked. A hierarchical decoder reconstructs the image, with mean squared error calculated on the masked pixels against patch-normalized RGB targets. The encoder was pretrained for seven epochs. Selected convolutional weights were subsequently used to initialize the depth model.
+Unlike the original SparK implementation, this project uses standard convolutions with masking reapplied throughout the encoder instead of sparse convolutions. It is a **SparK-inspired adaptation**, not an exact reproduction. Selected compatible convolutional weights transfer to the depth network; fusion layers, normalization parameters, and the depth decoder are trained separately.
 
-The original SparK method uses sparse convolutions for masked-image modeling. This implementation instead uses standard convolutions with masking reapplied throughout the encoder, together with learned mask tokens and multiscale decoding. It is therefore a **SparK-inspired adaptation**, not an exact reproduction of the original method.
+## Training and loss functions
 
-## Loss Function
+The best-performing run uses **AdamW (weight decay 0.01)**, batch size 8, two parameter-group learning rates (**1e-4 transferred / 1e-3 other**), and a learning-rate reduction by 10× after epoch 35. Random training augmentations include horizontal flips, brightness and contrast changes, and occasional random resized crops. Validation uses no augmentation. Best checkpoints are selected by **unweighted pixelwise validation MAE**.
 
-The depth training objective combines depth-weighted mean absolute error (MAE) with horizontal and vertical depth-gradient losses:
+The **best cropping baseline** combines depth-weighted L1 with horizontal and vertical finite-difference losses:
 
 $$
-\mathcal{L} =
-\frac{\sum_{p \in V} w_p |\hat{d}_p-d_p|}{\sum_{p \in V} w_p}
+\mathcal L_{\mathrm{baseline}} =
+\frac{\sum_{p\in V}(1+d_p/5)|\hat d_p-d_p|}{\sum_{p\in V}(1+d_p/5)}
 +5\left[
-\mathrm{MAE}(\nabla_x\hat{d},\nabla_x d)
-+\mathrm{MAE}(\nabla_y\hat{d},\nabla_y d)
-\right]
+\mathrm{MAE}(\nabla_x\hat d,\nabla_xd)
++\mathrm{MAE}(\nabla_y\hat d,\nabla_yd)
+\right].
 $$
 
+Here, $V$ contains valid positive finite depth pixels; each gradient term includes only pairs with **both** adjacent depth values valid.
+
+A subsequent **edge-weighted gradient experiment** retained the same depth loss but weighted each gradient error using the corresponding ground-truth gradient magnitude:
+
 $$
-w_p = 1 + \frac{d_p}{5}
+w(g)=1+2\min\left(\frac{|g|}{0.2},1\right),\qquad
+\mathcal L_{\mathrm{weighted\ grad}}=
+\frac{\sum_i w(g_i)|\hat g_i-g_i|}{\sum_i w(g_i)}.
 $$
 
-Here, $d$ and $\hat d$ are ground-truth and predicted depths; $V$ is the set of valid depth pixels. Gradient terms use only valid adjacent pixel pairs.
+The current checked-in `scripts/spark_depth_train.py` includes this **later experimental loss**, not the original best-run loss. Its separate `newloss` checkpoint filenames should not be confused with the best `crop` checkpoint; model checkpoints are not included in the repository.
 
-## Current Training Setup
+## Experimental results
 
-The current scripts support two training configurations on the scene-disjoint NYU Depth V2 split:
-
-- **From scratch:** `train.py` trains the HRNet-inspired network using Adam with a learning rate of 0.001.
-- **SparK-initialized:** `transfer.py` copies ten compatible convolutional layers from the self-supervised encoder into the HRNet-inspired network. `spark_depth_train.py` then uses separate Adam learning rates of 0.0001 for the transferred convolutional parameters and 0.001 for the remaining parameters.
-
-Both training scripts use a batch size of 8, reduce the learning rate by a factor of 10 after epoch 35, and evaluate unweighted pixelwise depth MAE on held-out scenes. The training loss combines depth-weighted MAE and horizontal/vertical gradient error, as described above. The scripts also save checkpoints and use early stopping when validation error stops improving after the learning-rate reduction.
-
-## Results
-
-The primary metric is unweighted pixelwise **mean absolute error (MAE), in meters**, evaluated on 304 held-out NYU Depth V2 images from scenes excluded from training.
-
-### HRNet-inspired experiments
+All validation MAEs are in **meters**, evaluated on the **same 304 held-out images from unseen scenes**.
 
 | Experiment | Best epoch | Validation MAE |
 | --- | ---: | ---: |
-| HRNet-inspired, SparK-initialized, Adam | 38 | 0.7373 m |
-| HRNet-inspired, SparK-initialized, AdamW (weight decay 0.01) | 47 | **0.7262 m** |
+| Original CNN, trained from scratch | — | 0.8999 m |
+| Earlier CNN + SparK-inspired initialization | 43 | 0.7998 m |
+| HRNet-inspired + SparK, Adam | 38 | 0.7373 m |
+| HRNet-inspired + SparK, AdamW | 47 | 0.7262 m |
+| **HRNet + SparK + AdamW + random cropping** | **47** | **0.6819 m (best)** |
+| HRNet + cropping + high-resolution refinement | 46 | 0.7243 m |
+| HRNet + cropping + edge-weighted gradient loss | 49 | 0.6984 m |
 
-The AdamW run improved validation MAE by approximately **0.0111 m (1.5%)** over the initial HRNet run. The best HRNet result is approximately **9.2% lower in MAE** than the previous SparK-initialized CNN result (0.7998 m). These experiments were not run with identical random seeds, and the earlier CNN also differs in architecture and training settings, so the comparisons do not isolate the effect of any one change.
+The best model reduces MAE by **24.2% relative to the original 0.8999 m CNN**, and by approximately **6.1% relative to the HRNet AdamW run without cropping**. These are comparisons between separate experimental runs, not seed-controlled causal estimates.
 
-Additional validation diagnostics for the **AdamW checkpoint**:
+### Best cropping model: errors by depth
 
-| Ground-truth depth | Validation MAE |
+| Ground-truth depth | MAE |
 | --- | ---: |
-| 0–2 m | 0.6365 m |
-| 2–4 m | 0.5339 m |
-| 4–6 m | 1.0011 m |
-| 6–10 m | 3.0163 m |
+| 0–2 m | 0.5787 m |
+| 2–4 m | 0.5131 m |
+| 4–6 m | 0.9824 m |
+| 6–10 m | 2.7354 m |
 
-The predicted mean absolute spatial gradients were approximately **37% of the ground truth horizontally** and **47% vertically**. This is consistent with the smooth predictions shown below. Distant geometry remains difficult: pixels at 6–10 m have an average error of about 3.02 m. The network also exhibits a substantial training–validation performance gap, suggesting limited generalization to unseen scenes.
+Training MAE at the best crop checkpoint was **0.3221 m**, versus **0.6819 m** on validation. Absolute metric depth is especially difficult for distant surfaces.
 
-### HRNet qualitative validation examples
+### Spatial-gradient and boundary diagnostics
 
-The following seven figures were generated from the **SparK-initialized HRNet model trained with Adam** (best checkpoint: epoch 38, 0.7373 m validation MAE). Each figure shows the RGB input, ground-truth depth, and predicted depth with the same fixed color range (0–10 m). The plot title *SparK Predicted Depth* refers to the SparK-initialized HRNet model, **not** the earlier CNN. Updated qualitative figures for the AdamW checkpoint have not yet been added.
+The best cropping model's overall mean absolute gradient magnitude was only **35.1%** of ground truth horizontally and **47.1%** vertically. The discrepancy is substantially greater at strong ground-truth depth discontinuities (adjacent-pixel depth difference **≥ 0.2 m**):
 
-**01 — Conference room**
+| Strong-boundary metric | Training | Validation |
+| --- | ---: | ---: |
+| Horizontal predicted/actual gradient magnitude | 3.15% | 2.73% |
+| Vertical predicted/actual gradient magnitude | 5.39% | 3.94% |
+| Horizontal gradient MAE | 0.5051 | 0.5214 |
+| Vertical gradient MAE | 0.4859 | 0.5074 |
 
-![HRNet depth prediction for conference room](results/hrnet_adam_01_conference_room.webp)
+The model's predictions remain very smooth even **on training images**. Allowing a 4-pixel localization tolerance increases validation matched-gradient ratios only to **2.75% horizontally** and **4.26% vertically**. This suggests the problem is not merely a small edge-position offset.
 
-**02 — Office workroom**
+An oracle resolution diagnostic averaged **ground-truth** depth to 60 × 80 and bilinearly resized it back to 240 × 320. It yielded **0.0305 m** depth MAE and retained approximately **32.6% / 29.3%** of ground-truth gradient magnitude at strong horizontal/vertical boundaries. This shows that 60 × 80 resolution alone does not explain the learned model's smooth predictions; the oracle's depth MAE is **not** an achievable monocular-model benchmark, since it begins with ground truth.
 
-![HRNet depth prediction for office workroom](results/hrnet_adam_02_office_workroom.webp)
+### What the ablations showed
 
-**03 — Hallway**
+- **Random cropping helped:** validation MAE fell from **0.7262 to 0.6819 m**.
+- **High-resolution refinement did not help:** validation MAE increased to **0.7243 m**, with worse mean gradient error.
+- **Edge-weighted gradient supervision did not help overall:** MAE increased to **0.6984 m**. Strong-boundary gradient MAE improved by only **0.26% (X)** and **0.38% (Y)**, while non-boundary gradient MAE worsened by approximately **3.6–3.8%**. The extra weighting did not meaningfully recover object boundaries.
 
-![HRNet depth prediction for hallway](results/hrnet_adam_03_hallway.webp)
+The evidence motivates future work on representation learning, spatial detail in decoding, and data/supervision quality rather than simply increasing gradient-loss weights.
 
-**04 — Laboratory shelves**
+## Qualitative validation figures
 
-![HRNet depth prediction for laboratory shelving](results/hrnet_adam_04_laboratory_shelves.webp)
+**Figure provenance matters:** the following seven repository images are from the **earlier SparK-initialized HRNet trained with Adam** (epoch 38, validation MAE **0.7373 m**). They are **not** the 0.6819 m cropping model or the newer 0.6984 m edge-weighted run. Each triptych shows RGB input, measured depth, and predicted depth on the same depth scale. The most recent edge-weighted plots were generated separately and should be labeled as such when added.
 
-**05 — Printer room**
+| Scene | Example |
+| --- | --- |
+| Conference room | ![Earlier Adam HRNet conference room depth estimate](results/hrnet_adam_01_conference_room.webp) |
+| Office workroom | ![Earlier Adam HRNet office workroom depth estimate](results/hrnet_adam_02_office_workroom.webp) |
+| Hallway | ![Earlier Adam HRNet hallway depth estimate](results/hrnet_adam_03_hallway.webp) |
+| Laboratory shelves | ![Earlier Adam HRNet laboratory shelves depth estimate](results/hrnet_adam_04_laboratory_shelves.webp) |
+| Printer room | ![Earlier Adam HRNet printer room depth estimate](results/hrnet_adam_05_printer_room.webp) |
+| Reception area | ![Earlier Adam HRNet reception area depth estimate](results/hrnet_adam_06_reception_area.webp) |
+| Green-screen room | ![Earlier Adam HRNet green-screen room depth estimate](results/hrnet_adam_07_green_screen_room.webp) |
 
-![HRNet depth prediction for printer room](results/hrnet_adam_05_printer_room.webp)
-
-**06 — Office reception area**
-
-![HRNet depth prediction for office reception area](results/hrnet_adam_06_reception_area.webp)
-
-**07 — Green-screen room**
-
-![HRNet depth prediction for green screen room](results/hrnet_adam_07_green_screen_room.webp)
-
-These images illustrate the model's qualitative limitations; the validation-set MAE, not these selected examples, is the quantitative comparison.
-
-### Previous CNN experiments
-
-The primary metric is **pixelwise MAE in meters** on the held-out, scene-disjoint validation set.
-
-| Experiment | Validation MAE |
-| --- | ---: |
-| Original CNN, best scratch-trained checkpoint | 0.8999 m |
-| SparK-inspired encoder initialization, best checkpoint (epoch 43) | **0.7998 m** |
-
-For the previous CNN architecture, using the transferred encoder reduced validation MAE by approximately **0.10 m (11.1%)** relative to the scratch-trained model. The training configurations also differ in learning-rate settings, so this comparison does not isolate the effect of pretraining alone.
-
-On the same ten held-out validation images, the original and SparK-inspired models achieved average MAEs of 0.972 m and 0.856 m, respectively. The SparK-inspired model also produced lower mean horizontal and vertical depth-gradient errors on this sample, although both models still miss object boundaries and depth discontinuities. Continued training reduced training error without sustained improvement in validation MAE, indicating a generalization gap.
+## Earlier CNN experiments and RGB-D reconstruction
 
 ### Qualitative Validation Examples
 
@@ -170,7 +160,7 @@ The example below shows the **original RGB image and its corresponding 3D point 
 
 Additional point-cloud reconstructions are available for dataset images [4](results/nyu_idx_004_point_cloud.png), [9](results/nyu_idx_009_point_cloud.png), and [10](results/nyu_idx_010_point_cloud.png).
 
-## Code
+## Code and repository contents
 
 - [depth_model.py](scripts/depth_model.py) — HRNet-inspired depth network, residual blocks, and multiscale fusion
 - [spark_model.py](scripts/spark_model.py) — masked-image reconstruction model
