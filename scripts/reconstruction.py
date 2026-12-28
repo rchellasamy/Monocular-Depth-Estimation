@@ -32,11 +32,6 @@ def reconstruct(image, depth):
 
   return img_3D
 
-"""
-img_3D[v, u, 0] = X
-img_3D[v, u, 1] = Y
-img_3D[v, u, 2] = Z
-"""
 
 path = '/content/drive/MyDrive/NYU_Depth_V2/nyu_depth_v2_labeled.mat'
 idx = 0

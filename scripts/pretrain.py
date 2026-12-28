@@ -8,7 +8,6 @@ from torch.utils.data import DataLoader
 from spark_model import SparkModel
 
 
-
 destination_directory = Path("/content/places365_indoor_30k")
 
 dataset = PlacesDataset(destination_directory)
@@ -29,9 +28,6 @@ model = model.to(device)
 optimizer = torch.optim.AdamW(model.parameters(),lr=1e-4,weight_decay=0.05)
 
 
-
-
-#paths 
 checkpoint_path = "/content/drive/MyDrive/Depth_Reconstruction/spark_v1.pth"
 best_path = "/content/drive/MyDrive/Depth_Reconstruction/spark_best_v1.pth"
 
@@ -55,7 +51,6 @@ start = time.perf_counter()
 for epoch in range(start_epoch, start_epoch + epochs):
   print("Current Epoch: %s" % (epoch))
   t_gen.manual_seed(42+epoch)
-  # ############## TRAIN LOOP ############### #
   t_total, t_count = 0,0
   model.train()
   for batch_idx, img in enumerate(t_load):
@@ -80,7 +75,6 @@ for epoch in range(start_epoch, start_epoch + epochs):
   t_loss = (t_total/t_count)
   print("Average Train Loss: %s" % t_loss)
 
-  # ############## VAL LOOP ############### #
   val_total, val_count = 0, 0
   model.eval()
   with torch.no_grad():
@@ -105,9 +99,6 @@ if device.type == "cuda":
     torch.cuda.synchronize()
 elapsed = time.perf_counter() - start
 print("Elapsed seconds:", elapsed)
-
-
-
 
 
 print(len(t_set))

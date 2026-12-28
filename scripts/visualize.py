@@ -11,7 +11,6 @@ from dataset import NYUDataset
 from depth_model import DepthModel
 
 
-
 def plot(image, actual, predicted, model_name):
   fig, axes = plt.subplots(1, 3, figsize=(15, 4))
 
@@ -74,9 +73,6 @@ def plot(image, actual, predicted, model_name):
 
   print("MAE: %s" % ((predicted-actual).abs().mean().item()))
   print("Gradient Loss | gx_loss: %s, gy_loss: %s" % (gx_loss.item(), gy_loss.item()))
-"""
-creating dataset of validation images
-"""
 
 scene_names = []
 path = "/content/drive/MyDrive/NYU_Depth_V2/nyu_depth_v2_labeled.mat"
@@ -107,9 +103,6 @@ img_dataset = Subset(dataset, val_indicies[:10])
 img_load = DataLoader(img_dataset, batch_size=10, shuffle=False)
 
 
-"""
-loading model
-"""
 best_checkpoint = "/content/drive/MyDrive/Depth_Reconstruction/hrnet_spark_newloss_best_v1.pth"
 
 if not os.path.exists(best_checkpoint):
@@ -121,9 +114,6 @@ model = DepthModel()
 model.load_state_dict(best["model"])
 model.eval()
 
-"""
-plotting
-"""
 with torch.no_grad():
   for img, depth in iter(img_load):
     pred_depth = model(img)

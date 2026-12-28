@@ -6,7 +6,6 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-
 class SparkModel(nn.Module):
 
   def __init__(self):
@@ -58,10 +57,6 @@ class SparkModel(nn.Module):
 
     self.rgb_head = nn.Conv2d(32,3,kernel_size=1,stride=1,padding=0)
 
-    """
-    shape (1,512,1,1), nn.Parameter -> registers as a trainable parameter of model
-    torch.randn -> initilizes random values from normal distribution, 0.02 makes them small
-    """
     self.tokens = nn.ParameterList([
       nn.Parameter(torch.randn(1,64,1,1)*0.02),
       nn.Parameter(torch.randn(1,128,1,1)*0.02),
@@ -76,15 +71,12 @@ class SparkModel(nn.Module):
   """
   def mask(self, batch_size,device):
     
-    # select 120 top scores for each image and return their indicies
-    scores = torch.rand(batch_size,300,device=device) #300 patches
-    top = scores.topk(120, dim=1).indices #topk returns values, indicies
+    scores = torch.rand(batch_size,300,device=device)
+    top = scores.topk(120, dim=1).indices
 
-    #Write True into Top indicies
     arr_mask = torch.zeros(batch_size,300,dtype=torch.bool,device=device)
-    arr_mask.scatter_(1, top, True) #set values to what you want
+    arr_mask.scatter_(1, top, True)
 
-    #view changes the shape to anything you want
     return arr_mask.view(batch_size,1,15,20)
 
   """
@@ -93,18 +85,10 @@ class SparkModel(nn.Module):
   of the image and return image.
   """
   def apply_mask(self, image, mask):
-    """
-    repeat_interleave -> just takes a value and repeats it
-    for the specified number of times before going to the 
-    next number and doing it again
-    """
     expanded_mask = self.expansion(image, mask)
 
     return image*expanded_mask
 
-  """
-  We need to make the masking usable for all sizes of the feature maps
-  """
   def expansion(self, features, mask):
     features_height, features_width = features.shape[-2:]
     mask_height, mask_width = mask.shape[-2:]
@@ -155,20 +139,14 @@ class SparkModel(nn.Module):
     sqr_diff = sqr_diff[expanded]
     return sqr_diff.mean()
 
-  '''
-  Encoder(skip connections, residual connections) -> Decoder(batch norm, projection)
-  # processes one batch at a time ex. (8,3,240,320)
-  '''
   def forward(self,x):
 
-    # ######################## ENCODER ######################## #
     mask = self.mask(x.shape[0],x.device)
     x = self.apply_mask(x, mask)
     x = self.conv1(x)
     x = self.relu(x)
     x = self.apply_mask(x, mask)
 
-    # res block 1
     res1 = x
     x = self.res1_conv1(x)
     x = self.relu(x)
@@ -181,7 +159,6 @@ class SparkModel(nn.Module):
     x = self.apply_mask(x, mask)
     skip1 = x
 
-    # res block 2
     res2 = x
     x = self.res2_conv1(x)
     x = self.relu(x)
@@ -194,7 +171,6 @@ class SparkModel(nn.Module):
     x = self.apply_mask(x, mask)
     skip2 = x
 
-    # res block 3
     res3 = x
     x = self.res3_conv1(x)
     x = self.relu(x)
@@ -207,7 +183,6 @@ class SparkModel(nn.Module):
     x = self.apply_mask(x, mask)
     skip3 = x
 
-    # res block 4
     res4 = x
     x = self.res4_conv1(x)
     x = self.relu(x)
@@ -219,9 +194,7 @@ class SparkModel(nn.Module):
     x = self.relu(x)
     x = self.apply_mask(x, mask)
 
-    # ######################## DECODER ######################## #
     
-    # skip block 1
     x = self.densify(3, x, mask)
     x = F.interpolate(x, scale_factor=2, mode="bilinear", align_corners=False)
     x = self.dec1_conv1(x)
@@ -234,7 +207,6 @@ class SparkModel(nn.Module):
     skip3 = self.proj1(skip3)
     x = x + skip3
 
-    # skip block 2
     x = F.interpolate(x, scale_factor=2, mode="bilinear", align_corners=False)
     x = self.dec2_conv1(x)
     x = self.dec2_bn1(x)
@@ -246,7 +218,6 @@ class SparkModel(nn.Module):
     skip2 = self.proj2(skip2)
     x = x + skip2
 
-    # skip block 3
     x = F.interpolate(x, scale_factor=2, mode="bilinear", align_corners=False)
     x = self.dec3_conv1(x)
     x = self.dec3_bn1(x)
@@ -258,7 +229,6 @@ class SparkModel(nn.Module):
     skip1 = self.proj3(skip1)
     x = x + skip1
 
-    # skip block 4
     x = F.interpolate(x, scale_factor=2, mode="bilinear", align_corners=False)
     x = self.dec4_conv1(x)
     x = self.dec4_bn1(x)
@@ -270,7 +240,6 @@ class SparkModel(nn.Module):
 
     return x, mask
 
-# ################################### TEST CODE ################################ #
 
 if __name__ == "__main__":
   model = SparkModel()

@@ -6,7 +6,6 @@ import torch.nn.functional as F
 Refactoring: What am I repeating, and what changes between repetitions?
 """
 
-# residual block
 class ResBlock(nn.Module):
   def __init__(self, in_channel, out_channel, stride=1):
     super().__init__();
@@ -132,25 +131,21 @@ class DepthModel(nn.Module):
     self.b1_res2 = ResBlock(32,32)
     self.b1_res3 = ResBlock(32,32)
 
-    # #### BRANCH 2 #### #
     
     self.b2_res1 = ResBlock(32,64,2)
     self.b2_res2 = ResBlock(64,64)
     self.b2_res3 = ResBlock(64,64)
     self.b2_res4 = ResBlock(64,64)
 
-    # #### BRANCH 3 #### #
  
     self.b3_res1 = ResBlock(64,128,2)
     self.b3_res2 = ResBlock(128,128)
     self.b3_res3 = ResBlock(128,128)
 
-    # #### BRANCH 4 #### #
 
     self.b4_res1 = ResBlock(128,256,2)
     self.b4_res2 = ResBlock(256,256)
 
-    #Decoder
 
     self.dec_up480to256 = nn.Conv2d(480,256,kernel_size=3,stride=1,padding=1)
 
@@ -163,10 +158,8 @@ class DepthModel(nn.Module):
 
 
   def forward(self,x):
-    #Encoder
     b1 = self.stem(x)
 
-    # ############ FIRST LAYER ############ #
 
     b2 = self.b2_res1(b1)
 
@@ -174,7 +167,6 @@ class DepthModel(nn.Module):
     b1 = self.b1_res1(b1)
     b2 = self.b2_res2(b2)
 
-    # ############ SECOND LAYER ############ #
 
     b3 = self.b3_res1(b2)
 
@@ -183,7 +175,6 @@ class DepthModel(nn.Module):
     b2 = self.b2_res3(b2)
     b3 = self.b3_res2(b3)
 
-    # ############ THIRD LAYER ############ #
 
     b4 = self.b4_res1(b3)
 
@@ -193,7 +184,6 @@ class DepthModel(nn.Module):
     b3 = self.b3_res3(b3)
     b4 = self.b4_res2(b4)
 
-    #Decoder
 
     b2 = F.interpolate(b2,size=b1.shape[-2:],mode="bilinear",align_corners=False)
     b3 = F.interpolate(b3,size=b1.shape[-2:],mode="bilinear",align_corners=False)
